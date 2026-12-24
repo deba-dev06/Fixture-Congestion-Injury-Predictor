@@ -1,4 +1,3 @@
-
 import argparse
 import os
 import numpy as np
@@ -17,10 +16,6 @@ MUSCLE = [
 FOLLOWUP_CAP = 14
 PRIOR_CAP = 5
 
-
-# --------------------------------------------------
-# 1. PREPARE SURVIVAL DATA
-# --------------------------------------------------
 
 def build_survival(df, muscle_only=False):
 
@@ -59,10 +54,6 @@ def build_survival(df, muscle_only=False):
     return df
 
 
-# --------------------------------------------------
-# 2. CREATE BASE COVARIATES
-# --------------------------------------------------
-
 def base_covariates(df):
 
     X = pd.DataFrame(index=df.index)
@@ -75,7 +66,6 @@ def base_covariates(df):
 
     X["recent_return"] = df["recent_return"].astype(float)
 
-    # Convert playing positions into dummy variables
     pos = df["position"].fillna("Unknown")
 
     d = pd.get_dummies(
@@ -84,7 +74,6 @@ def base_covariates(df):
         dtype=float
     )
 
-    # Midfield is the reference position
     if "pos_Midfield" in d.columns:
         d = d.drop(columns="pos_Midfield")
     elif len(d.columns) > 0:
@@ -92,10 +81,6 @@ def base_covariates(df):
 
     return pd.concat([X, d], axis=1)
 
-
-# --------------------------------------------------
-# 3. CREATE MODEL DATA WITH INTERACTIONS
-# --------------------------------------------------
 
 def make_model_data(df, exposure):
     X = base_covariates(df)
@@ -111,6 +96,8 @@ def make_model_data(df, exposure):
         print(f"  Dropping constant variables: {const}")
         out = out.drop(columns=const)
     return out
+
+
 def crude_rates(df, col):
 
     g = df.groupby(col).agg(
@@ -125,10 +112,6 @@ def crude_rates(df, col):
 
     return g
 
-
-# --------------------------------------------------
-# 5. FIT COX REGRESSION AND REPORT RESULTS
-# --------------------------------------------------
 
 def fit_and_report(name, data, outdir, penalizer):
 
@@ -170,7 +153,6 @@ def fit_and_report(name, data, outdir, penalizer):
         f"{cph.concordance_index_:.3f}"
     )
 
-    # Save results
     filename = (
         name.split(":")[0]
         .strip()
@@ -182,7 +164,6 @@ def fit_and_report(name, data, outdir, penalizer):
         os.path.join(outdir, f"hr_{filename}.csv")
     )
 
-    # Generate forest plot
     try:
 
         import matplotlib
@@ -213,10 +194,6 @@ def fit_and_report(name, data, outdir, penalizer):
     return cph
 
 
-# --------------------------------------------------
-# 6. MAIN PROGRAM
-# --------------------------------------------------
-
 def main():
 
     ap = argparse.ArgumentParser()
@@ -246,7 +223,6 @@ def main():
 
     os.makedirs(args.outdir, exist_ok=True)
 
-    # Load dataset
     df = pd.read_csv(
         args.data,
         parse_dates=["date"]
@@ -263,7 +239,6 @@ def main():
         f"{len(df)} after removing missing rest_days/age"
     )
 
-    # Prepare survival data
     surv = build_survival(df)
 
     surv.to_csv(
@@ -271,7 +246,6 @@ def main():
         index=False
     )
 
-    # Crude injury rates
     print("\nCrude injury rate by short_rest:")
 
     print(
@@ -279,10 +253,6 @@ def main():
         .round(2)
         .to_string()
     )
-
-    # ------------------------------------------------
-    # MODEL A: SHORT REST + POSITION INTERACTION
-    # ------------------------------------------------
 
     dataA = make_model_data(
         surv,
@@ -296,10 +266,6 @@ def main():
         args.penalizer
     )
 
-    # ------------------------------------------------
-    # MODEL B: MATCH FREQUENCY + POSITION INTERACTION
-    # ------------------------------------------------
-
     dataB = make_model_data(
         surv,
         "matches_last_14d"
@@ -311,10 +277,6 @@ def main():
         args.outdir,
         args.penalizer
     )
-
-    # ------------------------------------------------
-    # MODEL C: MUSCLE INJURIES + POSITION INTERACTION
-    # ------------------------------------------------
 
     survC = build_survival(
         df,
@@ -332,10 +294,6 @@ def main():
         args.outdir,
         args.penalizer
     )
-
-    # ------------------------------------------------
-    # PROPORTIONAL HAZARDS CHECK
-    # ------------------------------------------------
 
     if args.check_ph:
 
