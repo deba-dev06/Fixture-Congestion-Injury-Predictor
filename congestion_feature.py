@@ -152,8 +152,9 @@ def merge_injuries(feature_df, injuries_path, exclude=DEFAULT_EXCLUDE):
       days_since_last_injury_end days since the player last recovered
       recent_return             1 if recovered within the last 30 days
     """
-    inj = pd.read_csv(injuries_path, parse_dates=["injury_date", "recovery_date"],
-                      dayfirst=True)
+    inj = pd.read_csv(injuries_path)
+    inj["injury_date"] = pd.to_datetime(inj["injury_date"], errors="coerce")
+    inj["recovery_date"] = pd.to_datetime(inj["recovery_date"], errors="coerce")
     excl = [e.strip() for e in exclude.split(",") if e.strip()]
     n0 = len(inj)
     inj = inj[~inj["injury_category"].isin(excl)]
@@ -267,4 +268,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()  
+    main()
