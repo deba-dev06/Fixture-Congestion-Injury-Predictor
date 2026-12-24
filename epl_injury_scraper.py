@@ -1,36 +1,25 @@
-"""
-Injury-only Transfermarkt scraper for EPL players, 24/25 + 25/26 seasons.
+import os
+import random
+import time
 
-Fixtures, minutes, rest days etc. now come from the transfermarkt-datasets
-DuckDB file instead of being scraped here -- this script's only job is to
-pull injury spells (date, duration, type) for each player, which is not
-covered by that dataset.
-
-Resumable: tracks which players have already been scraped in
-scraped_players.txt and appends results to the CSV immediately, so a
-crash never loses prior progress -- just rerun the script.
-"""
-
+import pandas as pd
 import requests
 from bs4 import BeautifulSoup
-import pandas as pd
-import time
-import random
-import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+RAW_DIR = os.path.join(BASE_DIR, "data", "raw")
+OUTFILE = os.path.join(RAW_DIR, "epl_injuries_24_25_and_25_26.csv")
+PROGRESS_FILE = os.path.join(RAW_DIR, "scraped_players.txt")
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 }
 BASE_URL = "https://transfermarkt.com"
 SEASONS = {2024: "24/25", 2025: "25/26"}
-OUTFILE = "epl_injuries_24_25_and_25_26.csv"
-PROGRESS_FILE = "scraped_players.txt"
 
 session = requests.Session()
 session.headers.update(HEADERS)
 
-
-# ---------- resilient request layer ----------
 
 def get_soup(url, max_retries=5):
     for attempt in range(max_retries):
@@ -48,8 +37,6 @@ def get_soup(url, max_retries=5):
     print(f"  [SKIP] giving up on {url} after {max_retries} retries")
     return None
 
-
-# ---------- resumable progress tracking ----------
 
 def load_scraped_players():
     if not os.path.exists(PROGRESS_FILE):
@@ -70,8 +57,6 @@ def append_records(records):
     write_header = not os.path.exists(OUTFILE)
     df.to_csv(OUTFILE, mode="a", header=write_header, index=False)
 
-
-# ---------- scraping functions ----------
 
 def get_epl_clubs(season_id):
     url = f"{BASE_URL}/premier-league/startseite/wettbewerb/GB1/plus/?saison_id={season_id}"
@@ -103,8 +88,6 @@ def get_club_players(club_slug, club_id, season_id):
         link = row.select_one("td.hauptlink a")
         if link and "/spieler/" in link["href"]:
             parts = link["href"].split("/")
-            # parts[4] is Transfermarkt's player ID -- this is the join key
-            # against transfermarkt-datasets' players.player_id column
             players.append((link.text.strip(), parts[1], parts[4]))
     return list(dict.fromkeys(players))
 
@@ -130,14 +113,17 @@ def get_player_injuries(player_slug, player_id, target_season_labels):
 
 
 def main():
+    os.makedirs(RAW_DIR, exist_ok=True)
+
     already_done = load_scraped_players()
     print(f"Resuming: {len(already_done)} players already scraped previously.")
+    print(f"Output: {OUTFILE}")
 
     for season_id, season_label in SEASONS.items():
         print(f"\n--- Fetching EPL Clubs for {season_label} ---")
         clubs = get_epl_clubs(season_id)
 
-        for club_name, club_slug, club_id in clubs:  # all 20 clubs
+        for club_name, club_slug, club_id in clubs:
             print(f"Scraping squad: {club_name} ({season_label})")
             players = get_club_players(club_slug, club_id, season_id)
 
@@ -147,7 +133,8 @@ def main():
                     continue
 
                 injuries = get_player_injuries(player_slug, player_id, {season_label})
-                mark_player_scraped(player_key)  # mark done regardless of result
+                mark_player_scraped(player_key)
+                already_done.add(player_key)
 
                 if not injuries:
                     continue
@@ -156,7 +143,7 @@ def main():
                     "Season": season_label,
                     "Club": club_name,
                     "Player": player_name,
-                    "Transfermarkt_Player_ID": player_id,  # join key into transfermarkt-datasets
+                    "Transfermarkt_Player_ID": player_id,
                     "Injury": inj["injury"],
                     "Injury_Date": inj["from_date"],
                     "Recovery_Date": inj["until_date"],
