@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data/transfermarkt/
+data/processed/
+data/raw/scraped_players.txt
+results/cox_model_data.csv
+results_league/cox_model_data.csv
