@@ -126,6 +126,3 @@ python fit_cox_model.py --data data/processed/player_match_intervals_league.csv 
 - Injury data runs to 24 May 2026, and the match data is limited to the same window.
 - Injury labels are grouped by keyword rules in `injury_mapping.py`. Labels that do not match a rule are reported as "Other" and are not assigned to a category.
 
-## Notes on the data
-
-Transfermarkt data is used for research purposes. Please check the terms of use of the source before reusing the scraped data.
